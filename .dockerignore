@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.docker.example
+build_errors.log
+dev_debug.log
+dev_final.log
+*.tsbuildinfo
+dbbkpd

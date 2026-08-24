@@ -1,0 +1,508 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model SystemConfig {
+  id              String  @id @default(uuid())
+  appName         String  @default("BeatsBurgers")
+  logoUrl         String?
+  splashUrl       String?
+  splashType      String  @default("IMAGE") // IMAGE, VIDEO
+  splashVideoUrl  String? @default("/uploads/splashvid.mp4")
+  backgroundUrl   String?
+  backgroundBlur  Boolean @default(false)
+  whatsappMessage String  @default("Hola, tu pedido está en estado: {{estado}}. Gracias por elegirnos!")
+  isStoreOpen     Boolean @default(true)
+  closedMessage   String  @default("Lo sentimos, actualmente nuestro local se encuentra cerrado.")
+  
+  primaryColor    String  @default("#f97316") // orange-500
+  secondaryColor  String  @default("#9333ea") // purple-600
+  storeTheme      String  @default("ORIGINAL") // ORIGINAL, NEXO
+  
+  splashEnabled   Boolean @default(false)
+  splashDuration  Int     @default(3) // seconds
+  
+  welcomeBalloonEnabled  Boolean @default(false)
+  welcomeBalloonText     String  @default("¡Te damos la bienvenida a BeatsBurgers!")
+  welcomeBalloonDuration Int     @default(5) // seconds
+  
+  deliveryCost    Float   @default(0)
+  globalDiscount  Float   @default(0) // percentage 0-100
+  
+  paymentCash     Boolean @default(true)
+  paymentMp       Boolean @default(true)
+  autoPrintTickets Boolean @default(true)
+  printingMode     String  @default("BROWSER") // BROWSER, PRINTNODE
+  printNodeCounterPrinterId Int?
+  printNodeKitchenPrinterId Int?
+
+  isRouletteActive Boolean @default(false)
+  rouletteCost     Int     @default(100)
+  isPointsCatalogActive Boolean @default(true)
+
+  // Pedidos Anticipados, Programados y Horarios
+  allowImmediateOrders   Boolean @default(true)
+  allowScheduledTomorrow Boolean @default(true)
+  allowAdvanceOrders     Boolean @default(true)
+  advanceOrderMinDays    Int     @default(1)
+  advanceOrderMaxDays    Int     @default(30)
+  asapEstimatedMinutes   Int     @default(40)
+  businessHours          String? @db.Text
+  autoScheduleEnabled    Boolean @default(false)
+
+  mpAccessToken    String?
+  mpPublicKey      String?
+
+  vapidPublicKey   String? // Web Push PubKey
+  vapidPrivateKey  String? // Web Push PrivKey
+
+  // WhatsApp Bot
+  whatsappBotEnabled Boolean @default(false)
+  metaApiToken       String? @db.Text
+  metaPhoneNumberId  String?
+  metaVerifyToken    String?
+
+  updatedAt       DateTime @updatedAt
+
+  // Configuracion de Impresoras
+  printerCounterName String?  @default("")
+  printerCounterSize String?  @default("80mm")
+  printerKitchenName String?  @default("")
+  printerKitchenSize String?  @default("80mm")
+}
+
+model PushSubscription {
+  id              String   @id @default(uuid())
+  endpoint        String   @db.Text
+  endpointHash    String   @unique
+  p256dh          String   @db.Text
+  auth            String   @db.Text
+  orderId         String?  // The order this subscription tracks
+  clientId        String?  // The registered client (optional)
+  createdAt       DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model RoulettePrize {
+  id              String  @id @default(uuid())
+  name            String
+  probability     Float
+  
+  type            String  // PRODUCT, PERCENT, AMOUNT
+  value           Float?  
+  productId       String? 
+  
+  bgColor         String  @default("#f97316")
+  textColor       String  @default("#ffffff")
+  
+  product         Product? @relation(fields: [productId], references: [id])
+  wins            RouletteWin[]
+}
+
+model RouletteWin {
+  id        String   @id @default(uuid())
+  clientId  String
+  prizeId   String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  claimedAt DateTime?
+
+  client Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  prize  RoulettePrize @relation(fields: [prizeId], references: [id], onDelete: Restrict)
+
+  @@index([clientId, claimedAt, expiresAt])
+}
+
+model PointReward {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  pointsCost  Int      @default(100)
+  type        String   // PRODUCT, PERCENT, AMOUNT, COMBO, PROMO
+  value       Float?   // Descuento % o $
+  productId   String?
+  imageUrl    String?
+  badgeText   String?  // e.g. "HOT", "PROMO", "POPULAR"
+  isActive    Boolean  @default(true)
+  sequence    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  product     Product? @relation(fields: [productId], references: [id])
+  redemptions PointRedemption[]
+}
+
+model PointRedemption {
+  id          String   @id @default(uuid())
+  clientId    String
+  rewardId    String
+  pointsSpent Int
+  status      String   @default("AVAILABLE") // AVAILABLE, USED, CANCELLED
+  usedOrderId String?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime?
+  usedAt      DateTime?
+
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  reward      PointReward @relation(fields: [rewardId], references: [id], onDelete: Restrict)
+
+  @@index([clientId, status])
+}
+
+model DeliveryTimeSlot {
+  id        String   @id @default(uuid())
+  time      String   // e.g. "21:00"
+  capacity  Int      // Total initial cupos
+  available Int      // Current real-time available cupos
+  isActive  Boolean  @default(true)
+  sequence  Int      @default(0) // Chronological sorting
+  orders    Order[]
+}
+
+model Messenger {
+  id        String  @id @default(uuid())
+  name      String
+  phone     String
+  isActive  Boolean @default(true)
+  orders    Order[]
+}
+
+model Category {
+  id       String    @id @default(uuid())
+  name     String
+  isActive Boolean   @default(true)
+  sequence Int       @default(0)
+  products Product[]
+  ingredients IngredientCategory[]
+}
+
+model Product {
+  suggestedCost Float @default(0)
+  id          String       @id @default(uuid())
+  name        String
+  categoryId  String?
+  basePrice   Float
+  description String?
+  imageUrl    String?
+  showImage   Boolean      @default(true)
+  isActive    Boolean      @default(true)
+  isCombo     Boolean      @default(false)
+  
+  allowHalf    Boolean      @default(false)
+  onlyHalf     Boolean      @default(false)
+  allowRemoveIngredients Boolean @default(true)
+  availableDays String?     @default("")
+  
+  points       Int          @default(0)
+  
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  ingredients ProductIngredient[]
+  extras      ProductExtra[]
+  orderItems  OrderItem[]
+  
+  orderItemsAsSecondHalf OrderItem[] @relation("SecondHalf")
+  comboItemsConfig   ProductComboItem[] @relation("ComboToItems")
+  partOfCombosConfig ProductComboItem[] @relation("ItemToCombo")
+
+  orderItemsAsComboItem OrderItemComboItem[]
+  roulettePrizes        RoulettePrize[]
+  pointRewards          PointReward[]
+}
+
+model Ingredient {
+  id              String  @id @default(uuid())
+  name            String
+  isActive        Boolean @default(true)
+
+  purchaseVolume   String?
+  purchasePrice    Float    @default(0)
+  yieldUnits       Float    @default(1)
+  costPerUnit      Float    @default(0)
+  stock            Float    @default(0)
+  
+  categories      IngredientCategory[]
+  products        ProductIngredient[]
+  removedInOrders OrderItemRemovedIngredient[]
+  comboRemovedInOrders OrderItemComboRemovedIngredient[]
+}
+
+model IngredientCategory {
+  ingredientId String
+  categoryId   String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  category     Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([ingredientId, categoryId])
+}
+
+model ProductIngredient {
+  productId    String
+  ingredientId String
+  isRemovable  Boolean @default(true)
+  quantity     Float   @default(1)
+  
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@id([productId, ingredientId])
+}
+
+model Extra {
+  id            String         @id @default(uuid())
+  name          String
+  price         Float
+  groupName     String         @default("Extras") // e.g. "Guarnición / Papas", "Agregados", "Salsas"
+  selectionType String         @default("MULTIPLE") // "SINGLE" (solo 1), "MULTIPLE" (varios)
+  isActive      Boolean        @default(true)
+  products      ProductExtra[]
+  orderExtras   OrderItemExtra[]
+}
+
+model ProductExtra {
+  productId String
+  extraId   String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  extra     Extra   @relation(fields: [extraId], references: [id], onDelete: Cascade)
+
+  @@id([productId, extraId])
+}
+
+model ProductComboItem {
+  id        String  @id @default(uuid())
+  comboId   String
+  productId String
+  quantity  Int     @default(1)
+  
+  combo     Product @relation("ComboToItems", fields: [comboId], references: [id], onDelete: Cascade)
+  product   Product @relation("ItemToCombo", fields: [productId], references: [id], onDelete: Restrict)
+}
+
+model Order {
+  id               String   @id @default(uuid())
+  clientName       String
+  clientPhone      String
+  needsDelivery    Boolean
+  deliveryAddress  String?
+  deliveryTime     String?
+  deliverySlotId   String?
+
+  // Pedidos Inmediatos vs Programados/Encargo
+  orderType        String   @default("IMMEDIATE") // IMMEDIATE, SCHEDULED_TOMORROW, CUSTOM_DATE
+  scheduledDate    DateTime?
+  scheduledTime    String?
+
+  status           String   @default("NEW") // NEW, IN_PROCESS, FINISHED, DELIVERED, CANCELLED
+  paymentMethod    String   // CASH, MP, ADMIN
+  paymentStatus    String   @default("PENDING") // PENDING, PAID, FAILED
+  mpPreferenceId   String?
+  total            Float
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  messengerId      String?
+  messenger        Messenger? @relation(fields: [messengerId], references: [id])
+
+  clientId         String?
+  client           Client?    @relation(fields: [clientId], references: [id])
+  earnedPoints     Int        @default(0)
+  pointsAwarded    Boolean    @default(false)
+  stockCommitted   Boolean    @default(false)
+
+  items            OrderItem[]
+  history          OrderHistory[]
+  deliverySlot     DeliveryTimeSlot? @relation(fields: [deliverySlotId], references: [id], onDelete: SetNull)
+  payments         PaymentRecord[]
+  printDispatches  PrintDispatch[]
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([clientId])
+  @@index([orderType, scheduledDate])
+}
+
+model PrintDispatch {
+  id             String   @id @default(uuid())
+  orderId        String
+  kind           String   // KITCHEN, COUNTER
+  status         String   @default("PENDING") // PENDING, PROCESSING, SENT, FAILED
+  printNodeJobId Int?
+  attempts       Int      @default(0)
+  error          String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, kind])
+  @@index([status, updatedAt])
+}
+
+model PaymentRecord {
+  id                String   @id @default(uuid())
+  providerPaymentId String   @unique
+  orderId           String
+  status            String
+  amount             Float
+  currency           String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model OrderItem {
+  id              String   @id @default(uuid())
+  orderId         String
+  productId       String
+  quantity        Int
+  unitPrice       Float
+  subtotal        Float
+  notes           String?
+
+  isHalfAndHalf        Boolean @default(false)
+  secondHalfProductId  String?
+  secondHalfProduct    Product? @relation("SecondHalf", fields: [secondHalfProductId], references: [id], onDelete: Restrict)
+
+  order                 Order                        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product               Product                      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  removedIngredients    OrderItemRemovedIngredient[]
+  addedExtras           OrderItemExtra[]
+  comboItems            OrderItemComboItem[]
+}
+
+model OrderItemComboItem {
+  id          String @id @default(uuid())
+  orderItemId String
+  productId   String
+  quantity    Int    @default(1)
+  
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  removedIngredients OrderItemComboRemovedIngredient[]
+}
+
+model OrderItemComboRemovedIngredient {
+  comboItemId  String
+  ingredientId String
+  
+  comboItem    OrderItemComboItem @relation(fields: [comboItemId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient         @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@id([comboItemId, ingredientId])
+}
+
+model OrderItemRemovedIngredient {
+  orderItemId  String
+  ingredientId String
+
+  orderItem    OrderItem   @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient  @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@id([orderItemId, ingredientId])
+}
+
+model OrderItemExtra {
+  orderItemId String
+  extraId     String
+  price       Float
+
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  extra       Extra     @relation(fields: [extraId], references: [id], onDelete: Restrict)
+
+  @@id([orderItemId, extraId])
+}
+
+model OrderHistory {
+  id        String   @id @default(uuid())
+  orderId   String
+  status    String
+  createdAt DateTime @default(now())
+  
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Client {
+  id        String   @id @default(uuid())
+  phone     String   @unique
+  phoneLoginKey String? @db.VarChar(6)
+  password  String
+  passwordSetupRequired Boolean  @default(false)
+  name      String?
+  points    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  orders    Order[]
+  sessions  Session[]
+  rouletteWins RouletteWin[]
+  pointRedemptions PointRedemption[]
+
+  @@index([phoneLoginKey])
+}
+
+model AdminSession {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+}
+
+model WebhookEvent {
+  id        String   @id
+  provider  String
+  createdAt DateTime @default(now())
+
+  @@index([provider, createdAt])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  clientId  String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model WhatsAppSession {
+  phone        String   @id
+  state        String
+  cart         Json?
+  tempData     Json?
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+}
+
+model MediaAsset {
+  id        String   @id @default(uuid())
+  name      String
+  filename  String   @unique
+  url       String
+  sizeBytes Int      @default(0)
+  mimeType  String   @default("image/jpeg")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
