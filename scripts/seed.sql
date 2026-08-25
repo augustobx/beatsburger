@@ -257,3 +257,11 @@ INSERT IGNORE INTO `OrderItem` (`id`, `orderId`, `productId`, `quantity`, `unitP
 ('item-5-2', 'ord-005-custom', 'prd-2', 2, 11800, 23600),
 ('item-5-3', 'ord-005-custom', 'prd-10', 1, 6800, 6800),
 ('item-5-4', 'ord-005-custom', 'prd-14', 1, 4200, 4200);
+
+-- 14. NIVELES DE FIDELIZACIÓN E INSIGNIAS (CUSTOMER TIERS)
+INSERT IGNORE INTO `CustomerTier` (`id`, `name`, `badgeText`, `description`, `minOrdersCount`, `minPoints`, `minSpent`, `discountPercent`, `pointsMultiplier`, `color`, `bgGradient`, `iconName`, `sequence`, `isActive`, `createdAt`, `updatedAt`)
+VALUES
+('tier-club', 'Beaters Club', 'CLUB', 'Nivel de bienvenida por sumarte al club.', 0, 0, 0, 0, 1.0, '#3b82f6', 'from-blue-600 to-indigo-600', 'Star', 1, 1, NOW(3), NOW(3)),
+('tier-gold', 'Beaters Gold', 'GOLD', 'Clientes frecuentes con beneficios automáticos.', 3, 150, 25000, 5, 1.25, '#f59e0b', 'from-amber-500 to-yellow-600', 'Flame', 2, 1, NOW(3), NOW(3)),
+('tier-select', 'Beaters Select', 'SELECT VIP', 'Nivel exclusivo VIP con descuentos máximos y premios secretos.', 7, 400, 60000, 10, 1.5, '#9333ea', 'from-purple-600 to-pink-600', 'Crown', 3, 1, NOW(3), NOW(3));
+
