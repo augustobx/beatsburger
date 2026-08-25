@@ -376,7 +376,7 @@ function ExpandableProductCard({ product, categoryProducts = [] }: { product: an
   );
 }
 
-export function StorefrontClient({ categories, combos, loggedClient, config, prizes = [] }: { categories: any[], combos: any[], loggedClient?: any, config?: any, prizes?: any[] }) {
+export function StorefrontClient({ categories, combos, loggedClient, config, prizes = [], tiers = [] }: { categories: any[], combos: any[], loggedClient?: any, config?: any, prizes?: any[], tiers?: any[] }) {
   const isNexo = config?.storeTheme === "NEXO";
   const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -435,27 +435,23 @@ export function StorefrontClient({ categories, combos, loggedClient, config, pri
     return () => clearTimeout(timer);
   }, [config?.splashEnabled, config?.splashDuration, config?.splashType, config?.splashVideoUrl]);
 
-  // CORRECCIÓN: El globo de bienvenida ya no se oculta solo y revisa la sesión
+  // Welcome Banner VIP (sin sonidos ni ruidos, orientado al club y ranking)
   useEffect(() => {
     if (config?.welcomeBalloonEnabled && !showSplash) {
-      const roarAccepted = sessionStorage.getItem("roar_accepted") === "true";
-      if (!roarAccepted) {
+      const welcomeSeen = sessionStorage.getItem("beats_welcome_seen") === "true";
+      if (!welcomeSeen) {
         setShowWelcome(true);
       }
     }
   }, [config?.welcomeBalloonEnabled, showSplash]);
 
-  // CORRECCIÓN: Función que se ejecuta al darle al botón del globo
   const handleAcceptWelcome = () => {
-    sessionStorage.setItem("roar_accepted", "true");
+    sessionStorage.setItem("beats_welcome_seen", "true");
     setShowWelcome(false);
-    // Reproducimos el rugido (Asegurate de tener tu archivo /sounds/roar.mp3 subido)
-    const roarAudio = new Audio("/sounds/roar.mp3");
-    roarAudio.play().catch(e => console.log("Audio blocked by browser", e));
   };
 
   const handleCloseAuth = () => {
-    sessionStorage.setItem("nfood_auth_dismissed", "true");
+    sessionStorage.setItem("beats_auth_dismissed", "true");
     setIsAuthModalOpen(false);
   };
 
@@ -516,6 +512,105 @@ export function StorefrontClient({ categories, combos, loggedClient, config, pri
     );
   }
 
+  const renderSharedModals = () => (
+    <>
+      {/* ═══ MODAL DE BIENVENIDA VIP CLUB & RANKING ═══ */}
+      <AnimatePresence>
+        {showWelcome && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          >
+            <div className="bg-slate-950 border border-white/15 p-6 sm:p-8 rounded-[2.5rem] shadow-2xl max-w-sm w-full text-center space-y-5 relative overflow-hidden text-white">
+              <div className="absolute -top-12 -right-12 w-40 h-40 bg-purple-600/20 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-12 -left-12 w-40 h-40 bg-orange-600/20 rounded-full blur-3xl pointer-events-none" />
+
+              {/* Logo / Ícono VIP */}
+              <div className="relative mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-purple-600 p-0.5 shadow-xl">
+                <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center text-3xl">
+                  👑
+                </div>
+              </div>
+
+              {/* Contenido según sesión */}
+              {loggedClient ? (
+                <div className="space-y-2 relative z-10">
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full text-white shadow-sm"
+                    style={{ backgroundColor: loggedClient.tier?.color || "#a855f7" }}
+                  >
+                    👑 {loggedClient.tier?.name || "Club VIP"}
+                  </span>
+                  <h3 className="text-2xl font-black text-white tracking-tight">
+                    ¡Hola, {loggedClient.name || "Beater"}!
+                  </h3>
+                  <p className="text-slate-300 text-xs font-medium leading-relaxed">
+                    Tenés <strong className="text-yellow-300 font-black">{currentPoints} puntos</strong> y multiplicás <strong className="text-yellow-300 font-black">{loggedClient.tier?.pointsMultiplier || 1}x</strong> con cada compra.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 relative z-10">
+                  <span className="inline-block text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    👑 Club BeatsBurgers
+                  </span>
+                  <h3 className="text-2xl font-black text-white tracking-tight">
+                    {config?.appName || "BeatsBurgers"}
+                  </h3>
+                  <p className="text-slate-300 text-xs font-medium leading-relaxed">
+                    Ingresá con tu teléfono para sumar puntos, subir a <strong>Gold / Select VIP</strong> y acceder a premios y descuentos exclusivos.
+                  </p>
+                </div>
+              )}
+
+              {/* Botones de Acción */}
+              <div className="space-y-2 pt-1 relative z-10">
+                {loggedClient ? (
+                  <Button
+                    onClick={handleAcceptWelcome}
+                    className="w-full h-12 rounded-2xl font-black text-sm bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white shadow-lg shadow-orange-600/30 transition-all"
+                  >
+                    Explorar Menú & Beneficios
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      onClick={() => {
+                        handleAcceptWelcome();
+                        setIsAuthModalOpen(true);
+                      }}
+                      className="w-full h-12 rounded-2xl font-black text-sm bg-gradient-to-r from-purple-600 via-pink-600 to-orange-600 hover:brightness-110 text-white shadow-lg shadow-purple-600/30 transition-all flex items-center justify-center gap-2"
+                    >
+                      👑 Ingresar con mi Teléfono
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={handleAcceptWelcome}
+                      className="text-xs text-slate-400 hover:text-white font-bold transition-colors py-1 block w-full"
+                    >
+                      Continuar como invitado
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <PointsCatalogModal
+        isOpen={isPointsModalOpen}
+        onClose={() => setIsPointsModalOpen(false)}
+        loggedClient={loggedClient ? { ...loggedClient, points: currentPoints } : null}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onPointsUpdate={setCurrentPoints}
+      />
+
+      <AuthModal isOpen={isAuthModalOpen} onClose={handleCloseAuth} />
+    </>
+  );
+
   // TEMA 1: URBAN DARK STREET SMASH
   if (config?.storeTheme === "URBAN_DARK") {
     return (
@@ -529,14 +624,7 @@ export function StorefrontClient({ categories, combos, loggedClient, config, pri
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenPointsModal={() => setIsPointsModalOpen(true)}
         />
-        <PointsCatalogModal
-          isOpen={isPointsModalOpen}
-          onClose={() => setIsPointsModalOpen(false)}
-          loggedClient={loggedClient ? { ...loggedClient, points: currentPoints } : null}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          onPointsUpdate={setCurrentPoints}
-        />
-        <AuthModal isOpen={isAuthModalOpen} onClose={handleCloseAuth} />
+        {renderSharedModals()}
       </>
     );
   }
@@ -554,14 +642,7 @@ export function StorefrontClient({ categories, combos, loggedClient, config, pri
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenPointsModal={() => setIsPointsModalOpen(true)}
         />
-        <PointsCatalogModal
-          isOpen={isPointsModalOpen}
-          onClose={() => setIsPointsModalOpen(false)}
-          loggedClient={loggedClient ? { ...loggedClient, points: currentPoints } : null}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          onPointsUpdate={setCurrentPoints}
-        />
-        <AuthModal isOpen={isAuthModalOpen} onClose={handleCloseAuth} />
+        {renderSharedModals()}
       </>
     );
   }
@@ -579,14 +660,7 @@ export function StorefrontClient({ categories, combos, loggedClient, config, pri
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenPointsModal={() => setIsPointsModalOpen(true)}
         />
-        <PointsCatalogModal
-          isOpen={isPointsModalOpen}
-          onClose={() => setIsPointsModalOpen(false)}
-          loggedClient={loggedClient ? { ...loggedClient, points: currentPoints } : null}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          onPointsUpdate={setCurrentPoints}
-        />
-        <AuthModal isOpen={isAuthModalOpen} onClose={handleCloseAuth} />
+        {renderSharedModals()}
       </>
     );
   }
@@ -793,39 +867,6 @@ export function StorefrontClient({ categories, combos, loggedClient, config, pri
         )}
       </AnimatePresence>
 
-      {/* MODIFICADO: Globo de bienvenida transformado en Modal Central Moderno */}
-      <AnimatePresence>
-        {showWelcome && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-          >
-            <div className="bg-white p-8 rounded-[2rem] shadow-2xl max-w-sm w-full text-center space-y-6 relative overflow-hidden">
-              {/* Ícono más moderno con fondo suave */}
-              <div className="mx-auto w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center shrink-0 border border-slate-200 shadow-inner">
-                <BellRing className="w-10 h-10 text-orange-600 animate-in spin-in-1-1/4" />
-              </div>
-
-              {/* Tipografía más moderna y limpia */}
-              <div className="space-y-1.5">
-                <h3 className="text-3xl font-extrabold text-slate-900 tracking-tighter">¡RAAAWR!</h3>
-                <p className="text-slate-600 font-medium leading-tight">{config?.welcomeBalloonText}</p>
-              </div>
-
-              {/* Botón más diseñado con sombra suave y gradiente */}
-              <Button
-                onClick={handleAcceptWelcome}
-                className="w-full h-14 rounded-2xl font-black text-lg bg-orange-600 hover:bg-orange-700 text-white shadow-lg shadow-orange-600/30 transition-all scale-100 hover:scale-105 active:scale-95"
-              >
-                Aceptar
-              </Button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Botón Flotante de Canje de Puntos */}
       {config?.isPointsCatalogActive !== false && !showSplash && (
         <div className="fixed bottom-[110px] right-4 z-[90] sm:right-6">
@@ -850,15 +891,7 @@ export function StorefrontClient({ categories, combos, loggedClient, config, pri
         </div>
       )}
 
-      <PointsCatalogModal
-        isOpen={isPointsModalOpen}
-        onClose={() => setIsPointsModalOpen(false)}
-        loggedClient={loggedClient ? { ...loggedClient, points: currentPoints } : null}
-        onOpenAuth={() => setIsAuthModalOpen(true)}
-        onPointsUpdate={setCurrentPoints}
-      />
-
-      <AuthModal isOpen={isAuthModalOpen} onClose={handleCloseAuth} />
+      {renderSharedModals()}
     </div>
   );
 }

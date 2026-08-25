@@ -11,11 +11,25 @@ import {
   CalendarDays, 
   Flame, 
   Truck,
-  ChevronRight
+  ChevronRight,
+  Crown,
+  Trophy,
+  Zap,
+  Sparkles,
+  Award,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { LogoutButton } from "./LogoutButton";
+
+const TIER_ICONS: Record<string, any> = {
+  Crown,
+  Flame,
+  Star,
+  Trophy,
+  Zap,
+  Award,
+};
 
 function isSameDayDate(d1?: string | Date | null, d2: Date = new Date()) {
   if (!d1) return false;
@@ -60,19 +74,65 @@ export default async function ProfilePage() {
     redirect("/");
   }
 
-  const orders = await prisma.order.findMany({
-    where: { clientId: client.id },
-    orderBy: [
-      { scheduledDate: "asc" },
-      { createdAt: "desc" },
-    ],
-    include: {
-      items: { include: { product: true } }
-    }
-  });
+  const [orders, tiers, dbClient] = await Promise.all([
+    prisma.order.findMany({
+      where: { clientId: client.id },
+      orderBy: [
+        { scheduledDate: "asc" },
+        { createdAt: "desc" },
+      ],
+      include: {
+        items: { include: { product: true } }
+      }
+    }),
+    prisma.customerTier.findMany({
+      where: { isActive: true },
+      orderBy: [{ sequence: "asc" }, { minSpent: "asc" }],
+    }),
+    prisma.client.findUnique({
+      where: { id: client.id },
+      include: { customTier: true },
+    }),
+  ]);
 
   const activeOrders = orders.filter(o => o.status !== "DELIVERED" && o.status !== "CANCELLED");
   const pastOrders = orders.filter(o => o.status === "DELIVERED" || o.status === "CANCELLED");
+
+  // Determine client tier
+  const completedOrders = orders.filter(o => o.status !== "CANCELLED");
+  const ordersCount = completedOrders.length;
+  const totalSpent = completedOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+  const points = dbClient?.points || 0;
+
+  let activeTier: any = dbClient?.customTier || null;
+  if (!activeTier && tiers.length > 0) {
+    const reverseTiers = [...tiers].sort((a, b) => b.sequence - a.sequence || b.minSpent - a.minSpent);
+    activeTier = reverseTiers.find((t) => {
+      const meetsOrders = t.minOrdersCount === 0 || ordersCount >= t.minOrdersCount;
+      const meetsSpent = t.minSpent === 0 || totalSpent >= t.minSpent;
+      const meetsPoints = t.minPoints === 0 || points >= t.minPoints;
+      return meetsOrders && meetsSpent && meetsPoints;
+    }) || tiers[0];
+  }
+
+  let nextTier: any = null;
+  let progressPercent = 0;
+
+  if (activeTier && tiers.length > 1) {
+    const currentIndex = tiers.findIndex(t => t.id === activeTier.id);
+    if (currentIndex >= 0 && currentIndex < tiers.length - 1) {
+      nextTier = tiers[currentIndex + 1];
+      if (nextTier.minSpent > 0) {
+        progressPercent = Math.min(100, Math.round((totalSpent / nextTier.minSpent) * 100));
+      } else if (nextTier.minOrdersCount > 0) {
+        progressPercent = Math.min(100, Math.round((ordersCount / nextTier.minOrdersCount) * 100));
+      } else if (nextTier.minPoints > 0) {
+        progressPercent = Math.min(100, Math.round((points / nextTier.minPoints) * 100));
+      }
+    }
+  }
+
+  const TierIcon = activeTier?.iconName ? TIER_ICONS[activeTier.iconName] || Crown : Crown;
 
   // Split active orders into TODAY vs FUTURE SCHEDULED
   const todayActiveOrders = activeOrders.filter(o => {
@@ -90,29 +150,86 @@ export default async function ProfilePage() {
   return (
     <div className="profile-page max-w-2xl mx-auto pb-24 px-4 sm:px-0">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-8 text-slate-800">
+      <div className="flex items-center gap-4 mb-6 text-slate-800">
          <Link href="/">
            <button className="w-10 h-10 bg-white border shadow-sm rounded-full flex items-center justify-center hover:bg-slate-50 transition-colors">
               <ArrowLeft className="w-5 h-5 text-slate-600" />
            </button>
          </Link>
          <div className="flex-1">
-           <span className="text-xs font-black uppercase tracking-wider text-orange-600">Tu espacio</span>
+           <span className="text-xs font-black uppercase tracking-wider text-orange-600">Tu espacio BeatsBurgers</span>
            <h1 className="text-3xl font-black tracking-tight text-slate-900">Mi Perfil</h1>
            <p className="text-muted-foreground text-sm font-medium">Hola, {client.name || client.phone}!</p>
          </div>
          <LogoutButton />
       </div>
 
-      {/* Points Card */}
-      <div className="points-card bg-gradient-to-br from-orange-500 to-yellow-500 rounded-[2rem] p-8 text-white shadow-lg mb-8 relative overflow-hidden">
-        <Star className="absolute -right-8 -bottom-8 w-48 h-48 text-yellow-300 opacity-20" />
-        <div className="relative z-10">
-          <h2 className="text-xl font-bold opacity-90 mb-1">Tus Puntos Acumulados</h2>
-          <div className="text-6xl font-black tracking-tighter drop-shadow-sm flex items-end gap-2">
-            {client.points} <span className="text-2xl font-bold opacity-80 mb-2 tracking-tight">pts</span>
+      {/* ═══ VIP LOYALTY TIER & POINTS CARD ═══ */}
+      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-purple-950 rounded-[2.5rem] p-7 text-white shadow-xl mb-8 relative overflow-hidden border border-white/10">
+        <Sparkles className="absolute -right-6 -bottom-6 w-44 h-44 text-purple-400 opacity-10 pointer-events-none" />
+        
+        <div className="relative z-10 space-y-5">
+          {/* Top Row: Tier Badge & Points */}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            {activeTier ? (
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-9 h-9 rounded-2xl flex items-center justify-center text-white shadow-md"
+                  style={{ backgroundColor: activeTier.color || "#f97316" }}
+                >
+                  <TierIcon className="w-5 h-5" />
+                </span>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">Tu Membresía</span>
+                  <span className="text-base font-black text-white">{activeTier.name}</span>
+                </div>
+              </div>
+            ) : (
+              <span className="text-xs font-bold text-slate-400">Cliente BeatsBurgers</span>
+            )}
+
+            <div className="bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl flex items-center gap-2 border border-white/15">
+              <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
+              <div className="text-right">
+                <span className="text-xl font-black tracking-tight text-yellow-300">{points}</span>
+                <span className="text-[10px] font-bold text-slate-300 ml-1">pts</span>
+              </div>
+            </div>
           </div>
-          <p className="text-sm font-medium opacity-90 mt-2 bg-white/20 inline-block px-3 py-1 rounded-full backdrop-blur-sm">¡Con cada pedido sumás más puntos y premios!</p>
+
+          {/* Tier Benefits info */}
+          {activeTier && (
+            <div className="p-3.5 bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 text-xs flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-yellow-400" />
+                <span>Multiplicador activo: <strong className="text-yellow-300">{activeTier.pointsMultiplier}x puntos</strong></span>
+              </div>
+              {activeTier.discountPercent > 0 && (
+                <span className="font-black text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-0.5 rounded-lg">
+                  {activeTier.discountPercent}% OFF en tus pedidos
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Progress bar towards next tier */}
+          {nextTier && (
+            <div className="space-y-1.5 pt-1">
+              <div className="flex justify-between text-xs font-bold">
+                <span className="text-slate-300">Próximo Rango: <strong className="text-white">{nextTier.name}</strong></span>
+                <span className="text-yellow-400">{progressPercent}%</span>
+              </div>
+              <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden p-0.5 border border-white/10">
+                <div
+                  className="h-full bg-gradient-to-r from-yellow-400 via-orange-400 to-purple-400 rounded-full transition-all duration-700"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Seguí pidiendo para desbloquear la insignia {nextTier.badgeText} y beneficios exclusivos en la tienda.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

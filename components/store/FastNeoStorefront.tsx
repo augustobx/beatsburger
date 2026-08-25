@@ -80,19 +80,53 @@ export function FastNeoStorefront({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onOpenPointsModal}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-bold hover:bg-amber-100 transition-colors shrink-0"
+          <div className="flex items-center gap-1.5 shrink-0">
+            {loggedClient ? (
+              <button
+                type="button"
+                onClick={onOpenPointsModal}
+                className="relative group flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-white text-[10.5px] sm:text-[11px] font-black transition-all hover:scale-105 active:scale-95 shrink-0 whitespace-nowrap shadow-md"
+                style={{
+                  backgroundColor: loggedClient.tier?.color || "#9333ea",
+                  boxShadow: `0 0 16px ${(loggedClient.tier?.color || "#9333ea")}95, 0 0 4px ${(loggedClient.tier?.color || "#9333ea")}, inset 0 1px 1px rgba(255,255,255,0.6)`,
+                  border: "1.5px solid rgba(255,255,255,0.45)",
+                }}
+              >
+                <span className="text-xs drop-shadow-sm">👑</span>
+                <span className="tracking-tight drop-shadow-sm font-black text-white">
+                  {loggedClient.tier?.name || "Beaters Club"}
+                </span>
+                <span className="bg-black/35 px-1.5 py-0.2 rounded-full text-[9.5px] sm:text-[10px] text-yellow-200 font-black border border-white/20">
+                  {currentPoints}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="relative group flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-white text-[10.5px] sm:text-[11px] font-black transition-all hover:scale-105 active:scale-95 shrink-0 whitespace-nowrap shadow-md"
+                style={{
+                  background: "linear-gradient(135deg, #a855f7, #ec4899, #f97316)",
+                  boxShadow: "0 0 14px rgba(168, 85, 247, 0.7), 0 0 4px rgba(236, 72, 153, 0.9), inset 0 1px 1px rgba(255,255,255,0.5)",
+                  border: "1.5px solid rgba(255,255,255,0.4)",
+                }}
+              >
+                <span className="text-xs drop-shadow-sm">👑</span>
+                <span className="tracking-tight drop-shadow-sm font-black text-white">Club VIP</span>
+              </button>
+            )}
+
+            <Link
+              href="/profile"
+              aria-label="Mis Pedidos"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
             >
-              <Gift className="w-3 h-3 text-amber-600" />
-              <span>{loggedClient ? `${currentPoints} pts` : "Puntos"}</span>
-            </button>
+              <UserRound className="w-4 h-4" />
+            </Link>
 
             <Link
               href="/cart"
-              className="relative flex h-8 items-center gap-1 rounded-full bg-slate-900 hover:bg-slate-800 px-3 text-white text-[10px] font-bold shadow-sm transition-all"
+              className="relative flex h-8 items-center gap-1 rounded-full bg-slate-900 hover:bg-slate-800 px-3 text-white text-[10px] font-bold shadow-sm transition-all shrink-0 whitespace-nowrap"
             >
               <ShoppingCart className="h-3.5 w-3.5" />
               {totalItemsCount > 0 ? (
@@ -120,6 +154,31 @@ export function FastNeoStorefront({
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-[11px]" />
         </div>
       </header>
+
+      {/* Banner Ranking VIP */}
+      <div className="max-w-6xl mx-auto px-3.5 pt-3">
+        <div
+          onClick={onOpenPointsModal}
+          className="cursor-pointer bg-gradient-to-r from-purple-900 via-slate-900 to-purple-950 text-white p-3 rounded-2xl flex items-center justify-between gap-2 shadow-sm border border-purple-800/30"
+        >
+          <div className="flex items-center gap-2">
+            <span className="text-lg">👑</span>
+            <div className="leading-tight">
+              <span className="font-black text-xs block text-white">
+                {loggedClient
+                  ? `Membresía ${loggedClient.tier?.name || "Club"}: Multiplicás ${loggedClient.tier?.pointsMultiplier || 1}x puntos`
+                  : "Club Beats: Sumá puntos, subí de rango y ganá premios"}
+              </span>
+              <span className="text-[10px] text-purple-200">
+                🥉 Club ➔ 🥈 Gold (5% OFF) ➔ 👑 Select (10% OFF + VIP)
+              </span>
+            </div>
+          </div>
+          <span className="text-[10px] font-black text-yellow-300 bg-white/10 px-2 py-0.5 rounded-lg shrink-0">
+            Canjear ➔
+          </span>
+        </div>
+      </div>
 
       {/* ═══ STORIES / DESTACADOS ═══ */}
       <section className="px-3.5 py-3 bg-white border-b border-slate-100 overflow-x-auto no-scrollbar">

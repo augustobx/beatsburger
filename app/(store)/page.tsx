@@ -78,14 +78,85 @@ export default async function StorePage() {
     for (const comboItem of combo.comboItemsConfig) comboItem.product.ingredients = comboItem.product.ingredients.map(applyLegacyDemand);
   }
 
-  const prizes = await prisma.roulettePrize.findMany({
-    include: { product: true }
-  });
+  const [prizes, tiers, dbClient] = await Promise.all([
+    prisma.roulettePrize.findMany({
+      include: { product: true },
+    }),
+    prisma.customerTier.findMany({
+      where: { isActive: true },
+      orderBy: [{ sequence: "asc" }, { minSpent: "asc" }],
+    }),
+    loggedClient
+      ? prisma.client.findUnique({
+          where: { id: loggedClient.id },
+          include: {
+            orders: {
+              where: { status: { not: "CANCELLED" } },
+              select: { id: true, total: true },
+            },
+            customTier: true,
+          },
+        })
+      : null,
+  ]);
 
-  // Safe client without password
-  const safeClient = loggedClient ? { id: loggedClient.id, name: loggedClient.name, phone: loggedClient.phone, points: loggedClient.points } : null;
+  let clientTier: any = null;
+  let nextTier: any = null;
+  let progressPercent = 0;
+
+  if (dbClient) {
+    const ordersCount = dbClient.orders.length;
+    const totalSpent = dbClient.orders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const points = dbClient.points;
+
+    if (dbClient.customTier) {
+      clientTier = dbClient.customTier;
+    } else if (tiers.length > 0) {
+      const reverseTiers = [...tiers].sort((a, b) => b.sequence - a.sequence || b.minSpent - a.minSpent);
+      clientTier = reverseTiers.find((t) => {
+        const meetsOrders = t.minOrdersCount === 0 || ordersCount >= t.minOrdersCount;
+        const meetsSpent = t.minSpent === 0 || totalSpent >= t.minSpent;
+        const meetsPoints = t.minPoints === 0 || points >= t.minPoints;
+        return meetsOrders && meetsSpent && meetsPoints;
+      }) || tiers[0];
+    }
+
+    if (clientTier && tiers.length > 1) {
+      const currentIndex = tiers.findIndex((t) => t.id === clientTier.id);
+      if (currentIndex >= 0 && currentIndex < tiers.length - 1) {
+        nextTier = tiers[currentIndex + 1];
+        if (nextTier.minSpent > 0) {
+          progressPercent = Math.min(100, Math.round((totalSpent / nextTier.minSpent) * 100));
+        } else if (nextTier.minOrdersCount > 0) {
+          progressPercent = Math.min(100, Math.round((ordersCount / nextTier.minOrdersCount) * 100));
+        } else if (nextTier.minPoints > 0) {
+          progressPercent = Math.min(100, Math.round((points / nextTier.minPoints) * 100));
+        }
+      }
+    }
+  }
+
+  // Safe client with full tier info
+  const safeClient = dbClient
+    ? {
+        id: dbClient.id,
+        name: dbClient.name,
+        phone: dbClient.phone,
+        points: dbClient.points,
+        tier: clientTier,
+        nextTier,
+        progressPercent,
+      }
+    : null;
 
   return (
-    <StorefrontClient categories={categories} combos={combos} loggedClient={safeClient} config={config} prizes={prizes} />
+    <StorefrontClient
+      categories={categories}
+      combos={combos}
+      loggedClient={safeClient}
+      config={config}
+      prizes={prizes}
+      tiers={tiers}
+    />
   );
 }

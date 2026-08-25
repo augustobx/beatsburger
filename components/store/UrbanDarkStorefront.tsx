@@ -81,12 +81,48 @@ export function UrbanDarkStorefront({
             </div>
           </Link>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {loggedClient ? (
+              <button
+                type="button"
+                onClick={onOpenPointsModal}
+                className="relative group flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl text-white text-[10.5px] sm:text-[11px] font-black transition-all hover:scale-105 active:scale-95 shrink-0 whitespace-nowrap shadow-md"
+                style={{
+                  backgroundColor: loggedClient.tier?.color || "#f97316",
+                  boxShadow: `0 0 16px ${(loggedClient.tier?.color || "#f97316")}95, 0 0 4px ${(loggedClient.tier?.color || "#f97316")}, inset 0 1px 1px rgba(255,255,255,0.6)`,
+                  border: "1.5px solid rgba(255,255,255,0.45)",
+                }}
+              >
+                <span className="text-xs drop-shadow-sm">👑</span>
+                <span className="tracking-tight drop-shadow-sm font-black text-white">
+                  {loggedClient.tier?.name || "Beaters Club"}
+                </span>
+                <span className="bg-black/35 px-1.5 py-0.2 rounded-lg text-[9.5px] sm:text-[10px] text-yellow-200 font-black border border-white/20">
+                  {currentPoints}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="relative group flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl text-white text-[10.5px] sm:text-[11px] font-black transition-all hover:scale-105 active:scale-95 shrink-0 whitespace-nowrap shadow-md"
+                style={{
+                  background: "linear-gradient(135deg, #a855f7, #ec4899, #f97316)",
+                  boxShadow: "0 0 14px rgba(168, 85, 247, 0.7), 0 0 4px rgba(236, 72, 153, 0.9), inset 0 1px 1px rgba(255,255,255,0.5)",
+                  border: "1.5px solid rgba(255,255,255,0.4)",
+                }}
+              >
+                <span className="text-xs drop-shadow-sm">👑</span>
+                <span className="tracking-tight drop-shadow-sm font-black text-white">Club VIP</span>
+              </button>
+            )}
+
             <Link
               href="/profile"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/[0.08] text-slate-300 hover:text-white text-[11px] font-bold transition-colors"
+              aria-label="Mis Pedidos"
+              className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white transition-colors shrink-0"
             >
-              <UserRound className="w-3.5 h-3.5" /> Mis Pedidos
+              <UserRound className="w-3.5 h-3.5" />
             </Link>
 
             <Link
@@ -125,19 +161,47 @@ export function UrbanDarkStorefront({
             <button
               type="button"
               onClick={onOpenPointsModal}
-              className="flex items-center gap-2.5 bg-white/[0.05] border border-white/[0.08] p-2.5 rounded-2xl backdrop-blur-md self-start sm:self-auto"
+              className="flex items-center gap-2.5 bg-gradient-to-r from-purple-950/60 to-slate-900/80 border border-purple-500/30 p-2.5 rounded-2xl backdrop-blur-md self-start sm:self-auto hover:border-purple-500/60 transition-all group"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-sm shadow-md">
-                🎁
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-sm shadow-md text-white font-black"
+                style={{ backgroundColor: loggedClient?.tier?.color || "#a855f7" }}
+              >
+                👑
               </div>
               <div className="leading-tight text-left">
-                <span className="text-[9px] font-bold uppercase text-amber-400/80 block">Club Beats</span>
+                <span className="text-[9px] font-black uppercase text-purple-300 block">
+                  {loggedClient?.tier?.name || "Club VIP Beats"}
+                </span>
                 <span className="text-xs font-black text-white">
-                  {loggedClient ? `${currentPoints} Pts` : "Premios"}
+                  {loggedClient ? `🪙 ${currentPoints} Pts · Beneficios` : "Sumate y Ganá Premios"}
                 </span>
               </div>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-600 ml-1" />
+              <ChevronRight className="w-3.5 h-3.5 text-purple-400 group-hover:translate-x-0.5 transition-transform ml-1" />
             </button>
+          </div>
+
+          {/* Banner de Membresía y Ranking VIP */}
+          <div
+            onClick={onOpenPointsModal}
+            className="cursor-pointer bg-gradient-to-r from-slate-950 via-purple-950/60 to-slate-950 border border-purple-500/20 hover:border-purple-500/50 rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-lg transition-all"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="text-xl">🏆</span>
+              <div>
+                <span className="font-black text-xs text-white block">
+                  {loggedClient
+                    ? `Membresía ${loggedClient.tier?.name || "Club"}: Multiplicás ${loggedClient.tier?.pointsMultiplier || 1}x puntos en tus compras`
+                    : "Escalera de Rangos VIP: Comprá, subí a Gold/Select y desbloqueá premios exclusivos"}
+                </span>
+                <span className="text-[10px] text-purple-300 font-medium">
+                  🥉 Beaters Club ➔ 🥈 Beaters Gold (5% OFF) ➔ 👑 Beaters Select (10% OFF + VIP)
+                </span>
+              </div>
+            </div>
+            <span className="text-[11px] font-black text-yellow-400 bg-yellow-400/10 border border-yellow-400/20 px-2.5 py-1 rounded-xl shrink-0">
+              Ver Tienda de Canjes ➔
+            </span>
           </div>
 
           {/* Buscador */}

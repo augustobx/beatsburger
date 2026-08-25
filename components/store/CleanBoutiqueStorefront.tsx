@@ -60,28 +60,76 @@ export function CleanBoutiqueStorefront({
     <div className="min-h-[100dvh] bg-[#f6f3ee] text-stone-900 font-sans pb-28">
 
       {/* ═══ INTEGRATED NAVBAR ═══ */}
-      <nav className="sticky top-0 z-50 w-full bg-[#f6f3ee]/90 backdrop-blur-xl border-b border-stone-300/50">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-3.5 sm:px-6">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="text-lg font-serif font-black tracking-tight text-stone-900">{appName}</span>
-            <span className={`text-[9px] font-bold uppercase tracking-wide ${config?.isStoreOpen !== false ? "text-emerald-700" : "text-rose-600"}`}>
-              {config?.isStoreOpen !== false ? "● Abierto" : "● Cerrado"}
-            </span>
+      <nav className="sticky top-0 z-50 w-full bg-[#f6f3ee]/95 backdrop-blur-xl border-b border-stone-300/50">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-3.5 sm:px-6 gap-2">
+          {/* Logo / Estado Abierto (El título principal está destacado en el Hero) */}
+          <Link href="/" className="flex items-center gap-2 min-w-0 shrink-0">
+            {config?.logoUrl ? (
+              <img src={config.logoUrl} alt={appName} className="h-8 w-8 object-cover rounded-xl shrink-0" />
+            ) : null}
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="hidden md:inline text-base font-serif font-black tracking-tight text-stone-900 truncate">
+                {appName}
+              </span>
+              <span className={`text-[10px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full ${config?.isStoreOpen !== false ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"} shrink-0`}>
+                {config?.isStoreOpen !== false ? "● Abierto" : "● Cerrado"}
+              </span>
+            </div>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <Link href="/profile" className="text-stone-500 hover:text-stone-900 transition-colors">
-              <UserRound className="w-4.5 h-4.5" />
+          {/* Acciones Header (Espaciadas y con insignia brillante según el color del rank) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {loggedClient ? (
+              <button
+                type="button"
+                onClick={onOpenPointsModal}
+                className="relative group flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-white text-[10.5px] sm:text-[11px] font-black transition-all hover:scale-105 active:scale-95 shrink-0 whitespace-nowrap shadow-md"
+                style={{
+                  backgroundColor: loggedClient.tier?.color || "#f59e0b",
+                  boxShadow: `0 0 16px ${(loggedClient.tier?.color || "#f59e0b")}90, 0 0 4px ${(loggedClient.tier?.color || "#f59e0b")}, inset 0 1px 1px rgba(255,255,255,0.6)`,
+                  border: "1.5px solid rgba(255,255,255,0.45)",
+                }}
+              >
+                <span className="text-xs drop-shadow-sm">👑</span>
+                <span className="tracking-tight drop-shadow-sm font-black text-white">
+                  {loggedClient.tier?.name || "Beaters Club"}
+                </span>
+                <span className="bg-black/35 px-1.5 py-0.2 rounded-full text-[9.5px] sm:text-[10px] text-yellow-200 font-black border border-white/20">
+                  {currentPoints}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="relative group flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-white text-[10.5px] sm:text-[11px] font-black transition-all hover:scale-105 active:scale-95 shrink-0 whitespace-nowrap shadow-md"
+                style={{
+                  background: "linear-gradient(135deg, #a855f7, #ec4899, #f97316)",
+                  boxShadow: "0 0 14px rgba(168, 85, 247, 0.7), 0 0 4px rgba(236, 72, 153, 0.9), inset 0 1px 1px rgba(255,255,255,0.5)",
+                  border: "1.5px solid rgba(255,255,255,0.4)",
+                }}
+              >
+                <span className="text-xs drop-shadow-sm">👑</span>
+                <span className="tracking-tight drop-shadow-sm font-black text-white">Club VIP</span>
+              </button>
+            )}
+
+            <Link
+              href="/profile"
+              aria-label="Mi Perfil"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition-colors shrink-0"
+            >
+              <UserRound className="w-4 h-4" />
             </Link>
 
             <Link
               href="/cart"
-              className="relative flex h-8 items-center gap-1.5 rounded-full bg-stone-900 hover:bg-stone-800 px-3 text-white font-bold text-[10px] shadow-sm transition-all"
+              className="relative flex h-8 items-center gap-1.5 rounded-full bg-stone-900 hover:bg-stone-800 px-2.5 sm:px-3 text-white font-bold text-[11px] shadow-sm transition-all shrink-0 whitespace-nowrap"
             >
               <ShoppingCart className="h-3.5 w-3.5" />
-              <span>Carrito</span>
+              <span className="hidden sm:inline">Carrito</span>
               {totalItemsCount > 0 && (
-                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-0.5 text-[9px] font-black text-white">
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[9px] font-black text-white">
                   {totalItemsCount}
                 </span>
               )}
@@ -100,16 +148,16 @@ export function CleanBoutiqueStorefront({
           Ingredientes seleccionados y hamburguesas artesanales preparadas al momento.
         </p>
 
-        {/* Club Puntos */}
+        {/* Club Puntos y Rangos */}
         <div className="pt-1 flex justify-center">
           <button
             type="button"
             onClick={onOpenPointsModal}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-300/80 shadow-xs hover:border-stone-400 transition-all text-[11px] font-bold text-stone-700"
+            className="inline-flex items-center gap-2 bg-stone-100 hover:bg-stone-200/80 border border-stone-200 px-4 py-2 rounded-full text-xs font-bold text-stone-800 shadow-2xs transition-all"
           >
-            <Gift className="w-3.5 h-3.5 text-amber-700" />
-            <span>Club Beats: {loggedClient ? `${currentPoints} pts` : "Ver Premios"}</span>
-            <ChevronRight className="w-3 h-3 text-stone-400" />
+            <span>👑</span>
+            <span>{loggedClient ? `Membresía ${loggedClient.tier?.name || "VIP"}: ${currentPoints} Pts acumulados` : "Club VIP: Sumate y accedé a beneficios exclusivos"}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
           </button>
         </div>
 

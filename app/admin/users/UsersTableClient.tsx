@@ -92,29 +92,45 @@ export function UsersTableClient({ initialUsers, rewards }: UsersTableClientProp
     <>
       <div className="border rounded-2xl bg-white shadow-sm overflow-hidden">
         <table className="w-full text-sm text-left">
-          <thead className="bg-slate-50 border-b text-slate-500 uppercase text-xs font-black">
+          <thead className="bg-slate-50 border-b text-slate-500 uppercase text-[10px] font-black tracking-wider">
             <tr>
-              <th className="px-6 py-4">Usuario (Teléfono)</th>
-              <th className="px-6 py-4">Nombre</th>
-              <th className="px-6 py-4 text-center">Órdenes</th>
+              <th className="px-6 py-4">Usuario</th>
+              <th className="px-6 py-4">Insignia / Rango</th>
+              <th className="px-6 py-4 text-center">Compras</th>
+              <th className="px-6 py-4 text-right">Total Gastado</th>
               <th className="px-6 py-4 text-right">Saldo de Puntos</th>
-              <th className="px-6 py-4 text-center">Acciones de Fidelización</th>
+              <th className="px-6 py-4 text-center">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 text-xs">
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                <td className="px-6 py-4 font-black text-slate-800">{u.phone}</td>
-                <td className="px-6 py-4 font-bold text-slate-700">
-                  {u.name || <span className="italic text-slate-400 font-normal">Sin nombre registrado</span>}
+                <td className="px-6 py-4">
+                  <div className="font-extrabold text-slate-900">{u.name || "Sin nombre"}</div>
+                  <div className="text-[11px] text-slate-400 font-mono">{u.phone}</div>
                 </td>
-                <td className="px-6 py-4 text-center">
+                <td className="px-6 py-4">
+                  {u.tier ? (
+                    <span
+                      className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2.5 py-1 rounded-lg text-white shadow-2xs"
+                      style={{ backgroundColor: u.tier.color || "#a855f7" }}
+                    >
+                      👑 {u.tier.name}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 text-xs">Cliente Base</span>
+                  )}
+                </td>
+                <td className="px-6 py-4 text-center font-black text-slate-800">
                   <span className="inline-flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-full text-xs font-bold text-slate-700">
-                    <Receipt className="w-3.5 h-3.5 text-slate-500" /> {u._count?.orders || 0}
+                    <Receipt className="w-3.5 h-3.5 text-slate-500" /> {u.ordersCount ?? u._count?.orders ?? 0}
                   </span>
                 </td>
+                <td className="px-6 py-4 text-right font-black text-slate-900">
+                  ${(u.totalSpent || 0).toLocaleString("es-AR")}
+                </td>
                 <td className="px-6 py-4 text-right">
-                  <span className="font-black text-base text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-xl">
+                  <span className="font-black text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl">
                     🪙 {u.points} pts
                   </span>
                 </td>
@@ -124,18 +140,18 @@ export function UsersTableClient({ initialUsers, rewards }: UsersTableClientProp
                       size="sm"
                       variant="outline"
                       onClick={() => openAssignModal(u)}
-                      className="rounded-xl text-xs font-black border-purple-300 bg-purple-50 text-purple-900 hover:bg-purple-100 h-8"
+                      className="rounded-xl text-[11px] font-black border-purple-300 bg-purple-50 text-purple-900 hover:bg-purple-100 h-7 px-2.5"
                     >
-                      <Gift className="w-3.5 h-3.5 mr-1 text-purple-600" /> Asignar Premio
+                      <Gift className="w-3 h-3 mr-1 text-purple-600" /> Premiar
                     </Button>
 
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => openAdjustModal(u)}
-                      className="rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 h-8"
+                      className="rounded-xl text-[11px] font-bold text-slate-600 hover:bg-slate-100 h-7 px-2.5"
                     >
-                      <Star className="w-3.5 h-3.5 mr-1 text-yellow-500" /> Ajustar Pts
+                      <Star className="w-3 h-3 mr-1 text-yellow-500" /> Puntos
                     </Button>
                   </div>
                 </td>

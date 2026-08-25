@@ -421,6 +421,35 @@ async function createOrderInternal(input: unknown, adminDirectPaid: boolean) {
           })
         : null;
 
+      const targetClientId = adminClient?.id ?? loggedClient?.id ?? null;
+      let tierMultiplier = 1.0;
+      if (targetClientId) {
+        const [dbClient, tiers] = await Promise.all([
+          tx.client.findUnique({
+            where: { id: targetClientId },
+            include: {
+              orders: { where: { status: { not: "CANCELLED" } }, select: { id: true, total: true } },
+              customTier: true,
+            },
+          }),
+          tx.customerTier.findMany({ where: { isActive: true }, orderBy: { sequence: "desc" } }),
+        ]);
+
+        if (dbClient?.customTier) {
+          tierMultiplier = dbClient.customTier.pointsMultiplier || 1.0;
+        } else if (dbClient && tiers.length > 0) {
+          const ordersCount = dbClient.orders.length;
+          const totalSpent = dbClient.orders.reduce((sum, o) => sum + (o.total || 0), 0);
+          const activeTier = tiers.find((t) => {
+            const meetsOrders = t.minOrdersCount === 0 || ordersCount >= t.minOrdersCount;
+            const meetsSpent = t.minSpent === 0 || totalSpent >= t.minSpent;
+            const meetsPoints = t.minPoints === 0 || dbClient.points >= t.minPoints;
+            return meetsOrders && meetsSpent && meetsPoints;
+          }) || tiers[tiers.length - 1];
+          tierMultiplier = activeTier?.pointsMultiplier || 1.0;
+        }
+      }
+
       const createdOrders = [];
       const numGroups = dateGroups.length;
       const deliveryPerGroup = data.needsDelivery ? Math.max(0, config.deliveryCost) : 0;
@@ -430,7 +459,8 @@ async function createOrderInternal(input: unknown, adminDirectPaid: boolean) {
         let groupSubtotal = roundMoney(group.items.reduce((sum, item) => sum + item.subtotal, 0));
         groupSubtotal = roundMoney(groupSubtotal * (1 - globalDiscount / 100));
 
-        const groupEarnedPoints = group.items.reduce((sum, item) => sum + item.points, 0);
+        const baseEarnedPoints = group.items.reduce((sum, item) => sum + item.points, 0);
+        const groupEarnedPoints = Math.round(baseEarnedPoints * tierMultiplier);
         const groupTotal = roundMoney(groupSubtotal + deliveryPerGroup);
 
         const groupDeliveryTime =

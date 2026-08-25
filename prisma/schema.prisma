@@ -129,12 +129,14 @@ model PointReward {
   productId   String?
   imageUrl    String?
   badgeText   String?  // e.g. "HOT", "PROMO", "POPULAR"
+  minTierId   String?  // Exclusivo para nivel mínimo de cliente
   isActive    Boolean  @default(true)
   sequence    Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  product     Product? @relation(fields: [productId], references: [id])
+  product     Product?      @relation(fields: [productId], references: [id])
+  minTier     CustomerTier? @relation(fields: [minTierId], references: [id], onDelete: SetNull)
   redemptions PointRedemption[]
 }
 
@@ -430,6 +432,28 @@ model OrderHistory {
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
+model CustomerTier {
+  id               String        @id @default(uuid())
+  name             String        // e.g. "Beaters Select", "Beaters Gold", "Beater Club"
+  badgeText        String        // e.g. "SELECT", "GOLD", "VIP"
+  minOrdersCount   Int           @default(0) // Mínimo pedidos completados
+  minPoints        Int           @default(0) // Mínimo puntos
+  minSpent         Float         @default(0) // Mínimo dinero total gastado
+  discountPercent  Float         @default(0) // Descuento extra % automático
+  pointsMultiplier Float         @default(1.0) // Multiplicador de puntos al comprar
+  color            String        @default("#f97316") // Hex color
+  bgGradient       String        @default("from-amber-500 to-yellow-600")
+  iconName         String        @default("Crown") // Crown, Flame, Star, Sparkles, Trophy, Zap
+  description      String?
+  sequence         Int           @default(0)
+  isActive         Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  rewards          PointReward[]
+  clients          Client[]
+}
+
 model Client {
   id        String   @id @default(uuid())
   phone     String   @unique
@@ -438,9 +462,11 @@ model Client {
   passwordSetupRequired Boolean  @default(false)
   name      String?
   points    Int      @default(0)
+  customTierId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   
+  customTier CustomerTier? @relation(fields: [customTierId], references: [id], onDelete: SetNull)
   orders    Order[]
   sessions  Session[]
   rouletteWins RouletteWin[]
